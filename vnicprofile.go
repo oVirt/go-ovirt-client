@@ -17,6 +17,8 @@ type VNICProfileClient interface {
 	GetVNICProfile(id VNICProfileID, retries ...RetryStrategy) (VNICProfile, error)
 	// ListVNICProfiles lists all VNIC Profiles.
 	ListVNICProfiles(retries ...RetryStrategy) ([]VNICProfile, error)
+	// UpdateVNICProfile updates an existing VNIC profile.
+	UpdateVNICProfile(id VNICProfileID, params UpdateVNICProfileParameters, retries ...RetryStrategy) (VNICProfile, error)
 	// RemoveVNICProfile removes a VNIC profile
 	RemoveVNICProfile(id VNICProfileID, retries ...RetryStrategy) error
 }
