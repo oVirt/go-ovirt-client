@@ -64,6 +64,15 @@ func (m *mockClient) createDisk(
 		if sparse := params.Sparse(); sparse != nil {
 			disk.sparse = *sparse
 		}
+		if wipe := params.WipeAfterDelete(); wipe != nil {
+			disk.wipeAfterDelete = *wipe
+		}
+		if shareable := params.Shareable(); shareable != nil {
+			disk.shareable = *shareable
+		}
+		if backup := params.Backup(); backup != nil {
+			disk.backup = *backup
+		}
 	}
 
 	m.disks[disk.id] = disk

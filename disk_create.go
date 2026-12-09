@@ -127,6 +127,15 @@ func (o *oVirtClient) buildDiskObjectForCreation(
 		if alias := params.Alias(); alias != "" {
 			diskBuilder.Alias(alias)
 		}
+		if wipe := params.WipeAfterDelete(); wipe != nil {
+			diskBuilder.WipeAfterDelete(*wipe)
+		}
+		if shareable := params.Shareable(); shareable != nil {
+			diskBuilder.Shareable(*shareable)
+		}
+		if backup := params.Backup(); backup != nil {
+			diskBuilder.Backup(ovirtsdk4.DiskBackup(*backup))
+		}
 		if initialSize := params.InitialSize(); initialSize != nil {
 			diskBuilder.InitialSize(int64(*initialSize))
 		}

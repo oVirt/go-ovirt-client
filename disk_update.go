@@ -32,6 +32,15 @@ func (o *oVirtClient) StartUpdateDisk(id DiskID, params UpdateDiskParameters, re
 	if provisionedSize := params.ProvisionedSize(); provisionedSize != nil {
 		sdkDisk.ProvisionedSize(int64(*provisionedSize))
 	}
+	if wipe := params.WipeAfterDelete(); wipe != nil {
+		sdkDisk.WipeAfterDelete(*wipe)
+	}
+	if shareable := params.Shareable(); shareable != nil {
+		sdkDisk.Shareable(*shareable)
+	}
+	if backup := params.Backup(); backup != nil {
+		sdkDisk.Backup(ovirtsdk.DiskBackup(*backup))
+	}
 	correlationID := fmt.Sprintf("disk_update_%s", generateRandomID(5, o.nonSecureRandom))
 
 	var disk Disk
@@ -108,6 +117,15 @@ func (m *mockClient) StartUpdateDisk(id DiskID, params UpdateDiskParameters, _ .
 		if err != nil {
 			return nil, err
 		}
+	}
+	if wipe := params.WipeAfterDelete(); wipe != nil {
+		disk.wipeAfterDelete = *wipe
+	}
+	if shareable := params.Shareable(); shareable != nil {
+		disk.shareable = *shareable
+	}
+	if backup := params.Backup(); backup != nil {
+		disk.backup = *backup
 	}
 	update := &mockDiskUpdate{
 		client: m,
