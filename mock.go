@@ -43,6 +43,9 @@ type mockClient struct {
 	vmIPs                             map[VMID]map[string][]net.IP
 	instanceTypes                     map[InstanceTypeID]*instanceType
 	graphicsConsolesByVM              map[VMID][]*vmGraphicsConsole
+	users                             map[UserID]*user
+	roles                             map[RoleID]*role
+	vmPermissions                     map[VMID]map[PermissionID]*permission
 }
 
 func (m *mockClient) WithContext(ctx context.Context) Client {
@@ -71,6 +74,9 @@ func (m *mockClient) WithContext(ctx context.Context) Client {
 		m.vmIPs,
 		m.instanceTypes,
 		m.graphicsConsolesByVM,
+		m.users,
+		m.roles,
+		m.vmPermissions,
 	}
 }
 

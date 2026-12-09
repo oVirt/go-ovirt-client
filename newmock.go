@@ -121,6 +121,19 @@ func getClient(
 		vmIPs:                map[VMID]map[string][]net.IP{},
 		instanceTypes:        nil,
 		graphicsConsolesByVM: map[VMID][]*vmGraphicsConsole{},
+		users: map[UserID]*user{
+			"0000002c-002c-002c-002c-00000000014a": {
+				id:       "0000002c-002c-002c-002c-00000000014a",
+				userName: "admin@internal",
+			},
+		},
+		roles: map[RoleID]*role{
+			"00000000-0000-0000-0000-000000000001": {
+				id:   "00000000-0000-0000-0000-000000000001",
+				name: "SuperUser",
+			},
+		},
+		vmPermissions: map[VMID]map[PermissionID]*permission{},
 	}
 	client.instanceTypes = getInstanceTypes(client)
 	return client
