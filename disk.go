@@ -255,7 +255,19 @@ type DiskClient interface {
 	RemoveDisk(diskID DiskID, retries ...RetryStrategy) error
 	// WaitForDiskOK waits for a disk to be in OK status
 	WaitForDiskOK(diskID DiskID, retries ...RetryStrategy) (Disk, error)
+	// SparsifyDisk sparsifies the specified disk to reclaim unused space.
+	SparsifyDisk(diskID DiskID, retries ...RetryStrategy) error
 }
+
+// DiskBackup represents the incremental backup mode of a disk.
+type DiskBackup string
+
+const (
+	// DiskBackupNone disables incremental backup for the disk.
+	DiskBackupNone DiskBackup = "none"
+	// DiskBackupIncremental enables incremental backup for the disk.
+	DiskBackupIncremental DiskBackup = "incremental"
+)
 
 // UpdateDiskParams creates a builder for the params for updating a disk.
 func UpdateDiskParams() BuildableUpdateDiskParameters {
@@ -269,6 +281,12 @@ type UpdateDiskParameters interface {
 	// ProvisionedSize returns the disk provisioned size to set.
 	// It can return nil to leave the provisioned size unchanged.
 	ProvisionedSize() *uint64
+	// WipeAfterDelete returns the wipe-after-delete setting, or nil to leave unchanged.
+	WipeAfterDelete() *bool
+	// Shareable returns the shareable setting, or nil to leave unchanged.
+	Shareable() *bool
+	// Backup returns the backup mode, or nil to leave unchanged.
+	Backup() *DiskBackup
 }
 
 // BuildableUpdateDiskParameters is a buildable version of UpdateDiskParameters.
@@ -286,11 +304,39 @@ type BuildableUpdateDiskParameters interface {
 	WithProvisionedSize(size uint64) (BuildableUpdateDiskParameters, error)
 	// MustWithProvisionedSize is identical to WithProvisionedSize, but panics instead of returning an error.
 	MustWithProvisionedSize(size uint64) BuildableUpdateDiskParameters
+	// WithWipeAfterDelete sets whether the disk is wiped after deletion.
+	WithWipeAfterDelete(wipe bool) BuildableUpdateDiskParameters
+	// WithShareable sets whether the disk can be attached to multiple VMs.
+	WithShareable(shareable bool) BuildableUpdateDiskParameters
+	// WithBackup sets the backup mode for the disk.
+	WithBackup(backup DiskBackup) BuildableUpdateDiskParameters
 }
 
 type updateDiskParams struct {
 	alias           *string
 	provisionedSize *uint64
+	wipeAfterDelete *bool
+	shareable       *bool
+	backup          *DiskBackup
+}
+
+func (u *updateDiskParams) WipeAfterDelete() *bool { return u.wipeAfterDelete }
+func (u *updateDiskParams) Shareable() *bool       { return u.shareable }
+func (u *updateDiskParams) Backup() *DiskBackup    { return u.backup }
+
+func (u *updateDiskParams) WithWipeAfterDelete(wipe bool) BuildableUpdateDiskParameters {
+	u.wipeAfterDelete = &wipe
+	return u
+}
+
+func (u *updateDiskParams) WithShareable(shareable bool) BuildableUpdateDiskParameters {
+	u.shareable = &shareable
+	return u
+}
+
+func (u *updateDiskParams) WithBackup(backup DiskBackup) BuildableUpdateDiskParameters {
+	u.backup = &backup
+	return u
 }
 
 func (u *updateDiskParams) Alias() *string {
@@ -342,6 +388,12 @@ type CreateDiskOptionalParameters interface {
 
 	// InitialSize is the initially reserved disk space when creating the disk.
 	InitialSize() *uint64
+	// WipeAfterDelete returns whether the disk should be wiped after deletion, or nil for default.
+	WipeAfterDelete() *bool
+	// Shareable returns whether the disk is shareable, or nil for default.
+	Shareable() *bool
+	// Backup returns the backup mode for the disk, or nil for default.
+	Backup() *DiskBackup
 }
 
 // BuildableCreateDiskParameters is a buildable version of CreateDiskOptionalParameters.
@@ -362,6 +414,12 @@ type BuildableCreateDiskParameters interface {
 	WithInitialSize(size uint64) (BuildableCreateDiskParameters, error)
 	// MustWithInitialSize is the same as WithInitialSize, but panics instead of returning an error.
 	MustWithInitialSize(size uint64) BuildableCreateDiskParameters
+	// WithWipeAfterDelete sets whether the disk should be wiped after deletion.
+	WithWipeAfterDelete(wipe bool) BuildableCreateDiskParameters
+	// WithShareable sets whether the disk is shareable.
+	WithShareable(shareable bool) BuildableCreateDiskParameters
+	// WithBackup sets the backup mode for the disk.
+	WithBackup(backup DiskBackup) BuildableCreateDiskParameters
 }
 
 // CreateDiskParams creates a buildable set of CreateDiskOptionalParameters for use with
@@ -371,9 +429,31 @@ func CreateDiskParams() BuildableCreateDiskParameters {
 }
 
 type createDiskParams struct {
-	alias       string
-	sparse      *bool
-	initialSize *uint64
+	alias           string
+	sparse          *bool
+	initialSize     *uint64
+	wipeAfterDelete *bool
+	shareable       *bool
+	backup          *DiskBackup
+}
+
+func (c *createDiskParams) WipeAfterDelete() *bool { return c.wipeAfterDelete }
+func (c *createDiskParams) Shareable() *bool       { return c.shareable }
+func (c *createDiskParams) Backup() *DiskBackup    { return c.backup }
+
+func (c *createDiskParams) WithWipeAfterDelete(wipe bool) BuildableCreateDiskParameters {
+	c.wipeAfterDelete = &wipe
+	return c
+}
+
+func (c *createDiskParams) WithShareable(shareable bool) BuildableCreateDiskParameters {
+	c.shareable = &shareable
+	return c
+}
+
+func (c *createDiskParams) WithBackup(backup DiskBackup) BuildableCreateDiskParameters {
+	c.backup = &backup
+	return c
 }
 
 func (c *createDiskParams) Alias() string {
@@ -504,6 +584,12 @@ type DiskData interface {
 	Status() DiskStatus
 	// Sparse indicates sparse provisioning on the disk.
 	Sparse() bool
+	// WipeAfterDelete indicates whether the disk is wiped after deletion.
+	WipeAfterDelete() bool
+	// Shareable indicates whether the disk can be attached to multiple VMs.
+	Shareable() bool
+	// Backup returns the backup mode of the disk.
+	Backup() DiskBackup
 }
 
 // Disk is a disk in oVirt.
@@ -562,6 +648,8 @@ type Disk interface {
 
 	// WaitForOK waits for the disk status to return to OK.
 	WaitForOK(retries ...RetryStrategy) (Disk, error)
+	// Sparsify sparsifies the disk to reclaim unused space.
+	Sparsify(retries ...RetryStrategy) error
 }
 
 // DiskStatus shows the status of a disk. Certain operations lock a disk, which is important because the disk can then
@@ -712,6 +800,9 @@ func convertSDKDisk(sdkDisk *ovirtsdk4.Disk, client Client) (Disk, error) {
 	if !ok {
 		return nil, newError(EFieldMissing, "disk %s has no sparse field", id)
 	}
+	wipeAfterDelete, _ := sdkDisk.WipeAfterDelete()
+	shareable, _ := sdkDisk.Shareable()
+	backup, _ := sdkDisk.Backup()
 	return &disk{
 		client: client,
 
@@ -723,6 +814,9 @@ func convertSDKDisk(sdkDisk *ovirtsdk4.Disk, client Client) (Disk, error) {
 		storageDomainIDs: storageDomainIDs,
 		status:           DiskStatus(status),
 		sparse:           sparse,
+		wipeAfterDelete:  wipeAfterDelete,
+		shareable:        shareable,
+		backup:           DiskBackup(backup),
 	}, nil
 }
 
@@ -737,7 +831,18 @@ type disk struct {
 	status           DiskStatus
 	totalSize        uint64
 	sparse           bool
+	wipeAfterDelete  bool
+	shareable        bool
+	backup           DiskBackup
 }
+
+func (d *disk) Sparsify(retries ...RetryStrategy) error {
+	return d.client.SparsifyDisk(d.id, retries...)
+}
+
+func (d *disk) WipeAfterDelete() bool { return d.wipeAfterDelete }
+func (d *disk) Shareable() bool       { return d.shareable }
+func (d *disk) Backup() DiskBackup    { return d.backup }
 
 func (d *disk) WaitForOK(retries ...RetryStrategy) (Disk, error) {
 	return d.client.WaitForDiskOK(d.id, retries...)
