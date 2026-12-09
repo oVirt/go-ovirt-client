@@ -45,6 +45,9 @@ const EPending ErrorCode = "pending"
 // EUnexpectedDiskStatus indicates that a disk was in a status that was not expected in this state.
 const EUnexpectedDiskStatus ErrorCode = "unexpected_disk_status"
 
+// EUnexpectedSnapshotStatus indicates that a snapshot was in a status that was not expected in this state.
+const EUnexpectedSnapshotStatus ErrorCode = "unexpected_snapshot_status"
+
 // ETimeout signals that the client library has timed out waiting for an action to be completed.
 const ETimeout ErrorCode = "timeout"
 
@@ -134,6 +137,8 @@ func (e ErrorCode) CanAutoRetry() bool {
 	case EPermanentHTTPError:
 		return false
 	case EUnexpectedDiskStatus:
+		return false
+	case EUnexpectedSnapshotStatus:
 		return false
 	case ECannotRunVM:
 		return false

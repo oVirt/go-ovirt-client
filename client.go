@@ -41,6 +41,7 @@ type Client interface {
 	FeatureClient
 	InstanceTypeClient
 	GraphicsConsoleClient
+	SnapshotClient
 }
 
 // ClientWithLegacySupport is an extension of Client that also offers the ability to retrieve the underlying
