@@ -21,6 +21,14 @@ type StorageDomainClient interface {
 	// RemoveDiskFromStorageDomain removes a disk from a specific storage domain, but leaves the disk on other storage
 	// domains if any. If the disk is not present on any more storage domains, the entire disk will be removed.
 	RemoveDiskFromStorageDomain(id StorageDomainID, diskID DiskID, retries ...RetryStrategy) error
+	// AttachStorageDomain attaches a storage domain to a datacenter.
+	AttachStorageDomain(datacenterID DatacenterID, storageDomainID StorageDomainID, retries ...RetryStrategy) error
+	// DetachStorageDomain detaches a storage domain from a datacenter.
+	DetachStorageDomain(datacenterID DatacenterID, storageDomainID StorageDomainID, retries ...RetryStrategy) error
+	// ActivateStorageDomain activates an attached storage domain in a datacenter.
+	ActivateStorageDomain(datacenterID DatacenterID, storageDomainID StorageDomainID, retries ...RetryStrategy) error
+	// DeactivateStorageDomain puts an attached storage domain into maintenance in a datacenter.
+	DeactivateStorageDomain(datacenterID DatacenterID, storageDomainID StorageDomainID, retries ...RetryStrategy) error
 }
 
 // StorageDomainData is the core of StorageDomain, providing only data access functions.
