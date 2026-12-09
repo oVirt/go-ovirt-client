@@ -118,9 +118,10 @@ func getClient(
 		affinityGroups: map[ClusterID]map[AffinityGroupID]*affinityGroup{
 			testCluster.ID(): {},
 		},
-		vmIPs:                map[VMID]map[string][]net.IP{},
-		instanceTypes:        nil,
-		graphicsConsolesByVM: map[VMID][]*vmGraphicsConsole{},
+		vmIPs:                  map[VMID]map[string][]net.IP{},
+		instanceTypes:          nil,
+		graphicsConsolesByVM:   map[VMID][]*vmGraphicsConsole{},
+		attachedStorageDomains: map[DatacenterID]map[StorageDomainID]StorageDomainStatus{},
 	}
 	client.instanceTypes = getInstanceTypes(client)
 	return client
