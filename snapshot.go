@@ -365,7 +365,7 @@ func (o *oVirtClient) WaitForSnapshotOK(vmID VMID, snapshotID SnapshotID, retrie
 		o.logger,
 		retries,
 		func() error {
-			snap, err := o.GetSnapshot(vmID, snapshotID)
+			snap, err := o.GetSnapshot(vmID, snapshotID, retries...)
 			if err != nil {
 				return err
 			}
@@ -402,7 +402,7 @@ func (m *mockClient) CreateSnapshot(
 		return nil, newError(ENotFound, "VM with ID %s not found", vmID)
 	}
 
-	persistMemory := false
+	persistMemory := true
 	if params != nil && params.PersistMemoryState() != nil {
 		persistMemory = *params.PersistMemoryState()
 	}
