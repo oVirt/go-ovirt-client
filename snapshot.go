@@ -246,6 +246,25 @@ func (o *oVirtClient) CreateSnapshot(
 	return result, err
 }
 
+func (o *oVirtClient) getSnapshot(vmID VMID, snapshotID SnapshotID) (Snapshot, error) {
+	if vmID == "" {
+		return nil, newError(EBadArgument, "VM ID cannot be empty")
+	}
+	if snapshotID == "" {
+		return nil, newError(EBadArgument, "snapshot ID cannot be empty")
+	}
+
+	resp, err := o.conn.SystemService().VmsService().VmService(string(vmID)).SnapshotsService().SnapshotService(string(snapshotID)).Get().Send()
+	if err != nil {
+		return nil, err
+	}
+	sdkSnap, ok := resp.Snapshot()
+	if !ok {
+		return nil, newFieldNotFound("response from snapshot get", "snapshot")
+	}
+	return convertSDKSnapshot(sdkSnap, vmID, o)
+}
+
 func (o *oVirtClient) GetSnapshot(vmID VMID, snapshotID SnapshotID, retries ...RetryStrategy) (result Snapshot, err error) {
 	retries = defaultRetries(retries, defaultReadTimeouts(o))
 	if vmID == "" {
@@ -260,15 +279,7 @@ func (o *oVirtClient) GetSnapshot(vmID VMID, snapshotID SnapshotID, retries ...R
 		o.logger,
 		retries,
 		func() error {
-			resp, err := o.conn.SystemService().VmsService().VmService(string(vmID)).SnapshotsService().SnapshotService(string(snapshotID)).Get().Send()
-			if err != nil {
-				return err
-			}
-			sdkSnap, ok := resp.Snapshot()
-			if !ok {
-				return newFieldNotFound("response from snapshot get", "snapshot")
-			}
-			result, err = convertSDKSnapshot(sdkSnap, vmID, o)
+			result, err = o.getSnapshot(vmID, snapshotID)
 			return err
 		},
 	)
@@ -365,7 +376,7 @@ func (o *oVirtClient) WaitForSnapshotOK(vmID VMID, snapshotID SnapshotID, retrie
 		o.logger,
 		retries,
 		func() error {
-			snap, err := o.GetSnapshot(vmID, snapshotID, retries...)
+			snap, err := o.getSnapshot(vmID, snapshotID)
 			if err != nil {
 				return err
 			}
