@@ -9,6 +9,24 @@ import (
 // DatacenterID is the UUID of a datacenter.
 type DatacenterID string
 
+// DatacenterStatus represents the status of a datacenter in oVirt.
+type DatacenterStatus string
+
+const (
+	// DatacenterStatusUp indicates that the datacenter is operational.
+	DatacenterStatusUp DatacenterStatus = "up"
+	// DatacenterStatusMaintenance indicates that the datacenter is in maintenance mode.
+	DatacenterStatusMaintenance DatacenterStatus = "maintenance"
+	// DatacenterStatusNotOperational indicates that the datacenter is not operational.
+	DatacenterStatusNotOperational DatacenterStatus = "not_operational"
+	// DatacenterStatusProblematic indicates that the datacenter is in a problematic state.
+	DatacenterStatusProblematic DatacenterStatus = "problematic"
+	// DatacenterStatusUninitialized indicates that the datacenter has not been initialized.
+	DatacenterStatusUninitialized DatacenterStatus = "uninitialized"
+	// DatacenterStatusContend indicates that the datacenter is in contend state.
+	DatacenterStatusContend DatacenterStatus = "contend"
+)
+
 // DatacenterClient contains the functions related to handling datacenter objects in oVirt. Datacenters bind together
 // resources of an environment (clusters, storage domains).
 // See https://www.ovirt.org/documentation/administration_guide/#chap-Data_Centers for details.
@@ -48,18 +66,22 @@ func convertSDKDatacenter(sdkObject *ovirtsdk4.DataCenter, client *oVirtClient) 
 		return nil, newFieldNotFound("datacenter", "name")
 	}
 
+	status, _ := sdkObject.Status()
+
 	return &datacenter{
 		client: client,
 		id:     DatacenterID(id),
 		name:   name,
+		status: DatacenterStatus(status),
 	}, nil
 }
 
 type datacenter struct {
 	client Client
 
-	id   DatacenterID
-	name string
+	id     DatacenterID
+	name   string
+	status DatacenterStatus
 }
 
 func (d datacenter) Clusters(retries ...RetryStrategy) ([]Cluster, error) {
@@ -85,4 +107,8 @@ func (d datacenter) ID() DatacenterID {
 
 func (d datacenter) Name() string {
 	return d.name
+}
+
+func (d datacenter) Status() DatacenterStatus {
+	return d.status
 }

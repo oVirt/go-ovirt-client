@@ -275,6 +275,19 @@ func convertSDKStorageDomain(sdkStorageDomain *ovirtsdk4.StorageDomain, client C
 		return nil, newError(EFieldMissing, "neither the status nor the external status is set for storage domain %s", id)
 	}
 
+	var datacenterIDs []DatacenterID
+	if dcs, ok := sdkStorageDomain.DataCenters(); ok {
+		for _, dc := range dcs.Slice() {
+			if dcID, ok := dc.Id(); ok && dcID != "" {
+				datacenterIDs = append(datacenterIDs, DatacenterID(dcID))
+			}
+		}
+	} else if dc, ok := sdkStorageDomain.DataCenter(); ok {
+		if dcID, ok := dc.Id(); ok && dcID != "" {
+			datacenterIDs = append(datacenterIDs, DatacenterID(dcID))
+		}
+	}
+
 	return &storageDomain{
 		client: client,
 
@@ -284,6 +297,7 @@ func convertSDKStorageDomain(sdkStorageDomain *ovirtsdk4.StorageDomain, client C
 		storageType:    StorageDomainType(storageType),
 		status:         StorageDomainStatus(status),
 		externalStatus: StorageDomainExternalStatus(externalStatus),
+		datacenterIDs:  datacenterIDs,
 	}, nil
 }
 
@@ -296,6 +310,7 @@ type storageDomain struct {
 	storageType    StorageDomainType
 	status         StorageDomainStatus
 	externalStatus StorageDomainExternalStatus
+	datacenterIDs  []DatacenterID
 }
 
 func (s storageDomain) ID() StorageDomainID {
@@ -320,6 +335,12 @@ func (s storageDomain) Status() StorageDomainStatus {
 
 func (s storageDomain) ExternalStatus() StorageDomainExternalStatus {
 	return s.externalStatus
+}
+
+func (s storageDomain) DatacenterIDs() []DatacenterID {
+	res := make([]DatacenterID, len(s.datacenterIDs))
+	copy(res, s.datacenterIDs)
+	return res
 }
 
 type storageDomainDiskWait struct {
