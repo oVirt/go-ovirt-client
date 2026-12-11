@@ -389,11 +389,58 @@ func verifyTestClusterID(client Client, clusterID ClusterID) error {
 
 var errNoTestStorageDomainFound = fmt.Errorf("failed to find a working storage domain for testing")
 
+type datacenterWithStatus interface {
+	Status() DatacenterStatus
+}
+
+type storageDomainWithDatacenters interface {
+	DatacenterIDs() []DatacenterID
+}
+
+func upDatacenterIDs(client Client) (map[DatacenterID]bool, bool) {
+	datacenters, err := client.ListDatacenters()
+	if err != nil {
+		return nil, false
+	}
+	up := make(map[DatacenterID]bool, len(datacenters))
+	hasStatus := false
+	for _, dc := range datacenters {
+		dcWithStatus, ok := dc.(datacenterWithStatus)
+		if !ok {
+			continue
+		}
+		status := dcWithStatus.Status()
+		if status != "" {
+			hasStatus = true
+			up[dc.ID()] = status == DatacenterStatusUp
+		}
+	}
+	return up, hasStatus
+}
+
+func hasUpDatacenter(sd StorageDomain, dcUp map[DatacenterID]bool) bool {
+	sdWithDCs, ok := sd.(storageDomainWithDatacenters)
+	if !ok {
+		return true
+	}
+	dcIDs := sdWithDCs.DatacenterIDs()
+	if len(dcIDs) == 0 {
+		return true
+	}
+	for _, dcID := range dcIDs {
+		if dcUp[dcID] {
+			return true
+		}
+	}
+	return false
+}
+
 func findTestStorageDomainID(skipID StorageDomainID, client Client) (StorageDomainID, error) {
 	storageDomains, err := client.ListStorageDomains()
 	if err != nil {
 		return "", err
 	}
+	dcUp, hasDCStatus := upDatacenterIDs(client)
 	storageDomains = storageDomains.Filter(func(sd StorageDomain) bool {
 		return sd.ID() != skipID
 	}).Filter(func(sd StorageDomain) bool {
@@ -403,6 +450,11 @@ func findTestStorageDomainID(skipID StorageDomainID, client Client) (StorageDoma
 		return (sd.Status() == StorageDomainStatusActive) || (sd.Status() == StorageDomainStatusNA && sd.ExternalStatus() == StorageDomainExternalStatusOk)
 	}).Filter(func(sd StorageDomain) bool {
 		return sd.StorageType() == StorageDomainTypeNFS
+	}).Filter(func(sd StorageDomain) bool {
+		if !hasDCStatus {
+			return true
+		}
+		return hasUpDatacenter(sd, dcUp)
 	})
 
 	if len(storageDomains) > 0 {
@@ -416,11 +468,14 @@ func verifyTestStorageDomainID(client Client, storageDomainID StorageDomainID) e
 	if err != nil {
 		return err
 	}
-	if storageDomain.Status() == StorageDomainStatusActive ||
-		(storageDomain.Status() == StorageDomainStatusNA && storageDomain.ExternalStatus() == StorageDomainExternalStatusOk) {
-		return nil
+	if storageDomain.Status() != StorageDomainStatusActive &&
+		(storageDomain.Status() != StorageDomainStatusNA || storageDomain.ExternalStatus() != StorageDomainExternalStatusOk) {
+		return fmt.Errorf("storage domain %s is %s, not active, external status is %s, not ok", storageDomain.ID(), storageDomain.Status(), storageDomain.ExternalStatus())
 	}
-	return fmt.Errorf("storage domain %s is %s, not active, external status is %s, not ok", storageDomain.ID(), storageDomain.Status(), storageDomain.ExternalStatus())
+	if dcUp, hasDCStatus := upDatacenterIDs(client); hasDCStatus && !hasUpDatacenter(storageDomain, dcUp) {
+		return fmt.Errorf("storage domain %s is not attached to an up datacenter", storageDomain.ID())
+	}
+	return nil
 }
 
 type testHelper struct {

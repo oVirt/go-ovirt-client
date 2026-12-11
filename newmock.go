@@ -21,9 +21,9 @@ func NewMock() MockClient {
 func NewMockWithLogger(logger Logger) MockClient {
 	testCluster := generateTestCluster()
 	testHost := generateTestHost(testCluster)
-	testStorageDomain := generateTestStorageDomain()
-	secondaryStorageDomain := generateTestStorageDomain()
 	testDatacenter := generateTestDatacenter(testCluster)
+	testStorageDomain := generateTestStorageDomain(testDatacenter.ID())
+	secondaryStorageDomain := generateTestStorageDomain(testDatacenter.ID())
 	testNetwork := generateTestNetwork(testDatacenter)
 	testVNICProfile := generateTestVNICProfile(testNetwork)
 	blankTemplate := &template{
@@ -176,8 +176,9 @@ func generateTestNetwork(testDatacenter *datacenterWithClusters) *network {
 func generateTestDatacenter(testCluster *cluster) *datacenterWithClusters {
 	return &datacenterWithClusters{
 		datacenter: datacenter{
-			id:   DatacenterID(uuid.NewString()),
-			name: "test",
+			id:     DatacenterID(uuid.NewString()),
+			name:   "test",
+			status: DatacenterStatusUp,
 		},
 		clusters: []ClusterID{
 			testCluster.ID(),
@@ -185,7 +186,7 @@ func generateTestDatacenter(testCluster *cluster) *datacenterWithClusters {
 	}
 }
 
-func generateTestStorageDomain() *storageDomain {
+func generateTestStorageDomain(dcID DatacenterID) *storageDomain {
 	return &storageDomain{
 		id:             StorageDomainID(uuid.NewString()),
 		name:           "Test storage domain",
@@ -193,6 +194,7 @@ func generateTestStorageDomain() *storageDomain {
 		status:         StorageDomainStatusActive,
 		externalStatus: StorageDomainExternalStatusNA,
 		storageType:    StorageDomainTypeNFS,
+		datacenterIDs:  []DatacenterID{dcID},
 	}
 }
 
